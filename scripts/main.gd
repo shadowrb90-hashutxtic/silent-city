@@ -34,6 +34,7 @@ func _setup_input() -> void:
 	_add_key_action("move_right", KEY_D)
 	_add_key_action("jump", KEY_SPACE)
 	_add_key_action("sprint", KEY_SHIFT)
+	_add_key_action("interact", KEY_E)
 	_add_key_action("save_game", KEY_F5)
 	_add_key_action("load_game", KEY_F9)
 
@@ -56,26 +57,26 @@ func _build_environment() -> void:
 	sky_material.ground_horizon_color = Color(0.12, 0.14, 0.18)
 	environment.sky.sky_material = sky_material
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.38, 0.45, 0.58)
-	environment.ambient_light_energy = 0.48
+	environment.ambient_light_color = Color(0.16, 0.2, 0.3)
+	environment.ambient_light_energy = 0.24
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.fog_enabled = true
-	environment.fog_light_color = Color(0.12, 0.16, 0.22)
-	environment.fog_density = 0.012
+	environment.fog_light_color = Color(0.045, 0.065, 0.1)
+	environment.fog_density = 0.018
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.7
 	environment.glow_strength = 0.85
 	environment.glow_bloom = 0.12
 	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.06
-	environment.adjustment_contrast = 1.12
-	environment.adjustment_saturation = 1.08
+	environment.adjustment_brightness = 0.91
+	environment.adjustment_contrast = 1.2
+	environment.adjustment_saturation = 0.78
 	world_env.environment = environment
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-32.0, -28.0, 0.0)
-	sun.light_energy = 0.38
+	sun.light_energy = 0.16
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -309,7 +310,7 @@ func _add_visual_overhaul() -> void:
 	var accent_light := OmniLight3D.new()
 	accent_light.position = Vector3(0.0, 3.2, -5.0)
 	accent_light.light_color = Color(0.05, 0.45, 1.0)
-	accent_light.light_energy = 1.4
+	accent_light.light_energy = 0.48
 	accent_light.omni_range = 12.0
 	add_child(accent_light)
 
@@ -318,7 +319,7 @@ func _make_emission_material(base_color: Color, glow_color: Color) -> StandardMa
 	material.albedo_color = base_color
 	material.emission_enabled = true
 	material.emission = glow_color
-	material.emission_energy_multiplier = 1.8
+	material.emission_energy_multiplier = 1.25
 	material.roughness = 0.38
 	return material
 
@@ -485,6 +486,8 @@ func _add_touch_button(parent: Container, caption: String, action_name: String) 
 
 
 func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("interact"):
+		_interact()
 	simulation_clock += delta
 	for index in range(vehicles.size()):
 		var vehicle := vehicles[index]
