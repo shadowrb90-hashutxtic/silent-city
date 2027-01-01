@@ -1,0 +1,45 @@
+name: Build playable Web version
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.4.1 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 -o godot.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          curl -L --fail --retry 3 -o templates.tpz https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          unzip -q godot.zip
+          chmod +x Godot_v4.4.1-stable_linux.x86_64
+          mkdir -p /home/runner/.local/share/godot/export_templates/4.4.1.stable
+          mkdir -p templates
+          unzip -q templates.tpz -d templates
+          cp -a templates/templates/. /home/runner/.local/share/godot/export_templates/4.4.1.stable/
+
+      - name: Import project and export Web build
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --editor --quit
+          mkdir -p build
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --export-release "Web" build/index.html
+
+      - name: Upload playable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: silent-city-web
+          path: build/
+          if-no-files-found: error
+          retention-days: 30
