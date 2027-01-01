@@ -102,7 +102,6 @@ func _build_environment() -> void:
 	_add_oracle_terminal()
 	_add_alpha_archive()
 	_add_nexus_terminal()
-	_add_visual_overhaul()
 
 func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
