@@ -31,6 +31,7 @@ func _setup_input() -> void:
 	_add_key_action("move_left", KEY_A)
 	_add_key_action("move_right", KEY_D)
 	_add_key_action("jump", KEY_SPACE)
+	_add_key_action("sprint", KEY_SHIFT)
 	_add_key_action("save_game", KEY_F5)
 	_add_key_action("load_game", KEY_F9)
 
@@ -356,6 +357,7 @@ func _build_hud() -> void:
 	_add_touch_button(controls, "▼", "move_back")
 	_add_touch_button(controls, "▶", "move_right")
 	_add_touch_button(controls, "پرش", "jump")
+	_add_touch_button(controls, "دویدن", "sprint")
 	var interact := Button.new()
 	interact.text = "تعامل"
 	interact.custom_minimum_size = Vector2(105, 58)
