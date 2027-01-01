@@ -62,6 +62,14 @@ func _build_environment() -> void:
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.12, 0.16, 0.22)
 	environment.fog_density = 0.012
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.7
+	environment.glow_strength = 0.85
+	environment.glow_bloom = 0.12
+	environment.adjustment_enabled = true
+	environment.adjustment_brightness = 1.06
+	environment.adjustment_contrast = 1.12
+	environment.adjustment_saturation = 1.08
 	world_env.environment = environment
 	add_child(world_env)
 
@@ -93,6 +101,7 @@ func _build_environment() -> void:
 	_add_oracle_terminal()
 	_add_alpha_archive()
 	_add_nexus_terminal()
+	_add_visual_overhaul()
 
 func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -271,6 +280,80 @@ func _add_nexus_terminal() -> void:
 	uplink_label.font_size = 30
 	uplink_label.modulate = Color(1.0, 0.3, 0.42)
 	add_child(uplink_label)
+
+
+func _add_visual_overhaul() -> void:
+	# A layered skyline gives the small playable district a stronger sense of scale.
+	_add_building(Vector3(-23.0, 0.0, -4.0), Vector3(7.0, 31.0, 8.0), Color(0.045, 0.075, 0.12), 6, 3)
+	_add_building(Vector3(23.0, 0.0, -5.0), Vector3(7.0, 27.0, 8.0), Color(0.055, 0.085, 0.13), 5, 3)
+	_add_building(Vector3(-22.0, 0.0, 17.0), Vector3(8.0, 18.0, 7.0), Color(0.07, 0.09, 0.14), 4, 3)
+	_add_building(Vector3(22.0, 0.0, 17.0), Vector3(8.0, 21.0, 7.0), Color(0.055, 0.1, 0.13), 4, 3)
+	var cyan := _make_emission_material(Color(0.02, 0.65, 0.9), Color(0.02, 0.45, 0.85))
+	var violet := _make_emission_material(Color(0.42, 0.08, 0.75), Color(0.28, 0.025, 0.6))
+	var amber := _make_emission_material(Color(0.95, 0.34, 0.07), Color(0.75, 0.12, 0.015))
+	_add_neon_strip(Vector3(-13.0, 7.5, -7.42), Vector3(7.8, 0.12, 0.12), cyan)
+	_add_neon_strip(Vector3(13.0, 9.5, -8.42), Vector3(7.8, 0.12, 0.12), violet)
+	_add_neon_strip(Vector3(-13.0, 5.5, 16.58), Vector3(7.8, 0.1, 0.1), amber)
+	_add_neon_strip(Vector3(13.0, 7.0, 16.58), Vector3(7.8, 0.1, 0.1), cyan)
+	_add_neon_strip(Vector3(0.0, 0.12, -5.0), Vector3(10.5, 0.035, 0.035), cyan)
+	_add_neon_strip(Vector3(0.0, 0.12, -9.8), Vector3(10.5, 0.035, 0.035), violet)
+	_add_hologram_ring(Vector3(0.0, 0.18, -5.0), 4.1, cyan)
+	_add_hologram_ring(Vector3(0.0, 0.2, -5.0), 2.9, violet)
+	_add_hologram_ring(Vector3(0.0, 0.24, -5.0), 1.7, cyan)
+	_add_city_sign(Vector3(-13.0, 13.0, -7.25), "NOVA DISTRICT", cyan)
+	_add_city_sign(Vector3(13.0, 16.0, -8.25), "ATLAS SYSTEMS", violet)
+	_add_city_sign(Vector3(0.0, 5.0, -18.0), "SECTOR B-7", amber)
+	for i in range(5):
+		var bollard_x := -4.8 + float(i) * 2.4
+		_add_neon_strip(Vector3(bollard_x, 0.48, 1.8), Vector3(0.08, 0.72, 0.08), cyan)
+	var accent_light := OmniLight3D.new()
+	accent_light.position = Vector3(0.0, 3.2, -5.0)
+	accent_light.light_color = Color(0.05, 0.45, 1.0)
+	accent_light.light_energy = 1.4
+	accent_light.omni_range = 12.0
+	add_child(accent_light)
+
+func _make_emission_material(base_color: Color, glow_color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = base_color
+	material.emission_enabled = true
+	material.emission = glow_color
+	material.emission_energy_multiplier = 1.8
+	material.roughness = 0.38
+	return material
+
+func _add_neon_strip(position: Vector3, size: Vector3, material: StandardMaterial3D) -> void:
+	var strip := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	strip.mesh = mesh
+	strip.position = position
+	strip.material_override = material
+	add_child(strip)
+
+func _add_hologram_ring(position: Vector3, radius: float, material: StandardMaterial3D) -> void:
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = radius - 0.035
+	mesh.outer_radius = radius + 0.035
+	mesh.rings = 48
+	mesh.ring_segments = 12
+	ring.mesh = mesh
+	ring.position = position
+	ring.material_override = material
+	add_child(ring)
+
+func _add_city_sign(position: Vector3, caption: String, material: StandardMaterial3D) -> void:
+	var sign := Label3D.new()
+	sign.text = caption
+	sign.position = position
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.font_size = 42
+	sign.outline_size = 8
+	sign.modulate = material.albedo_color
+	sign.pixel_size = 0.008
+	add_child(sign)
+
 
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
