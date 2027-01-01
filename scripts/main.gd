@@ -140,7 +140,7 @@ func _add_building(position: Vector3, size: Vector3, color: Color, floors: int, 
 			window.mesh = pane
 			window.material_override = window_material
 			var x := -size.x * 0.34 + float(column_index) * (size.x * 0.34)
-			var y := -size.y * 0.38 + float(floor_index) * (size.y * 0.76 / max(1, floors - 1))
+			var y: float = -size.y * 0.38 + float(floor_index) * (size.y * 0.76 / float(max(1, floors - 1)))
 			window.position = Vector3(x, y, size.z * 0.505)
 			body.add_child(window)
 
