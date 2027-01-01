@@ -368,15 +368,17 @@ func _build_hud() -> void:
 	stats_label = Label.new()
 	column.add_child(stats_label)
 	_refresh_city_stats()
-	var controls := HBoxContainer.new()
+	var controls := GridContainer.new()
+	controls.columns = 4
 	controls.anchor_top = 1.0
 	controls.anchor_right = 1.0
 	controls.anchor_bottom = 1.0
 	controls.offset_left = 12
-	controls.offset_top = -82
+	controls.offset_top = -116
 	controls.offset_right = -12
 	controls.offset_bottom = -12
-	controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	controls.add_theme_constant_override("h_separation", 6)
+	controls.add_theme_constant_override("v_separation", 5)
 	layer.add_child(controls)
 	_add_touch_button(controls, "◀", "move_left")
 	_add_touch_button(controls, "▲", "move_forward")
@@ -386,14 +388,14 @@ func _build_hud() -> void:
 	_add_touch_button(controls, "دویدن", "sprint")
 	var interact := Button.new()
 	interact.text = "تعامل"
-	interact.custom_minimum_size = Vector2(105, 58)
+	interact.custom_minimum_size = Vector2(92, 48)
 	interact.pressed.connect(_interact)
 	controls.add_child(interact)
 
-func _add_touch_button(parent: HBoxContainer, caption: String, action_name: String) -> void:
+func _add_touch_button(parent: Container, caption: String, action_name: String) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(55, 58)
+	button.custom_minimum_size = Vector2(48, 48)
 	button.button_down.connect(func(): Input.action_press(action_name))
 	button.button_up.connect(func(): Input.action_release(action_name))
 	parent.add_child(button)
