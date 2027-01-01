@@ -4,6 +4,7 @@ const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 
 var player: CharacterBody3D
 var status_label: Label
+var stats_label: Label
 var power_beacon: MeshInstance3D
 var power_restored := false
 var oracle_unlocked := false
@@ -311,6 +312,9 @@ func _build_hud() -> void:
 	status_label = Label.new()
 	status_label.text = "مأموریت ۰۱: برق ایستگاه B-7 را وصل کن."
 	column.add_child(status_label)
+	stats_label = Label.new()
+	column.add_child(stats_label)
+	_refresh_city_stats()
 	var controls := HBoxContainer.new()
 	controls.anchor_top = 1.0
 	controls.anchor_right = 1.0
@@ -429,6 +433,28 @@ func _add_citizen(position: Vector3, clothing_color: Color) -> void:
 	citizen.add_child(head)
 	add_child(citizen)
 
+func _refresh_city_stats() -> void:
+	if stats_label != null:
+		stats_label.text = "بودجه: %s  |  اعتماد مردم: %d%%" % [str(budget), public_trust]
+
+func _apply_city_state_visuals() -> void:
+	if power_restored:
+		for child in get_children():
+			if child is OmniLight3D:
+				child.light_energy = float(child.get_meta("power_on_energy", 0.0))
+		if is_instance_valid(power_beacon):
+			var active_material := StandardMaterial3D.new()
+			active_material.albedo_color = Color(0.1, 1.0, 0.45)
+			active_material.emission_enabled = true
+			active_material.emission = Color(0.05, 0.8, 0.3)
+			power_beacon.material_override = active_material
+	if oracle_unlocked and is_instance_valid(oracle_beacon):
+		var revealed := StandardMaterial3D.new()
+		revealed.albedo_color = Color(0.1, 0.95, 1.0)
+		revealed.emission_enabled = true
+		revealed.emission = Color(0.05, 0.65, 0.9)
+		oracle_beacon.material_override = revealed
+
 func _save_game() -> void:
 	var save := ConfigFile.new()
 	save.set_value("city", "power_restored", power_restored)
@@ -456,10 +482,8 @@ func _load_game(show_message: bool) -> void:
 	public_trust = int(save.get_value("city", "public_trust", 60))
 	if player != null:
 		player.global_position = save.get_value("player", "position", Vector3(0, 1.2, 17))
-	if power_restored:
-		for child in get_children():
-			if child is OmniLight3D:
-				child.light_energy = float(child.get_meta("power_on_energy", 0.0))
+	_apply_city_state_visuals()
+	_refresh_city_stats()
 	if show_message:
 		status_label.text = "ذخیرهٔ قبلی بارگذاری شد. (F9)"
 
@@ -470,6 +494,7 @@ func _interact() -> void:
 			return
 		power_restored = true
 		budget -= 250000
+		_refresh_city_stats()
 		status_label.text = "برق وصل شد. حالا به پایانه ORACLE در میدان مرکزی برو."
 		if is_instance_valid(power_beacon):
 			var active_material := StandardMaterial3D.new()
@@ -487,6 +512,7 @@ func _interact() -> void:
 			return
 		oracle_unlocked = true
 		public_trust += 5
+		_refresh_city_stats()
 		status_label.text = "پروندهٔ محرمانه باز شد: پروژه ALPHA قبل از خاموشی هشدار داده بود..."
 		if is_instance_valid(oracle_beacon):
 			var revealed := StandardMaterial3D.new()
