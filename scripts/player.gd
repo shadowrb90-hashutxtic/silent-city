@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 @export var move_speed: float = 5.0
+@export var sprint_multiplier: float = 1.65
 @export var acceleration: float = 18.0
 @export var gravity: float = 18.0
 @export var jump_velocity: float = 5.5
@@ -16,23 +17,27 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var direction := Vector3(input_dir.x, 0.0, input_dir.y)
+	var direction := Vector3.ZERO
+	if camera_pivot != null:
+		direction = camera_pivot.global_basis.x * input_dir.x + (-camera_pivot.global_basis.z) * -input_dir.y
+	else:
+		direction = Vector3(input_dir.x, 0.0, -input_dir.y)
+	direction.y = 0.0
 	if direction.length_squared() > 1.0:
 		direction = direction.normalized()
-
-	var target_velocity := direction * move_speed
+	var current_speed := move_speed
+	if Input.is_action_pressed("sprint"):
+		current_speed *= sprint_multiplier
+	var target_velocity := direction * current_speed
 	velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
-
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	elif Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
-
 	if direction.length_squared() > 0.01:
 		var target_angle := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_angle, 10.0 * delta)
-
 	move_and_slide()
 
 func _unhandled_input(event: InputEvent) -> void:
