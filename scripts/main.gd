@@ -8,6 +8,8 @@ var stats_label: Label
 var power_beacon: MeshInstance3D
 var power_restored := false
 var oracle_unlocked := false
+var alpha_core_found := false
+var alpha_beacon: MeshInstance3D
 var oracle_beacon: MeshInstance3D
 var budget := 12000000
 var public_trust := 60
@@ -86,6 +88,7 @@ func _build_environment() -> void:
 	_add_tree(Vector3(5.8, 0, 14))
 	_add_power_station()
 	_add_oracle_terminal()
+	_add_alpha_archive()
 
 func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -218,6 +221,29 @@ func _add_oracle_terminal() -> void:
 	terminal_label.font_size = 34
 	terminal_label.modulate = Color(0.25, 0.8, 1.0)
 	add_child(terminal_label)
+
+func _add_alpha_archive() -> void:
+	_add_box("ALPHA archive", Vector3(0, 1.2, -19.0), Vector3(2.8, 2.4, 1.5), Color(0.055, 0.065, 0.1))
+	var core_mesh := SphereMesh.new()
+	core_mesh.radius = 0.48
+	core_mesh.height = 0.96
+	alpha_beacon = MeshInstance3D.new()
+	alpha_beacon.name = "ALPHA core"
+	alpha_beacon.mesh = core_mesh
+	alpha_beacon.position = Vector3(0, 1.5, -18.1)
+	var core_material := StandardMaterial3D.new()
+	core_material.albedo_color = Color(0.45, 0.08, 0.75)
+	core_material.emission_enabled = true
+	core_material.emission = Color(0.28, 0.025, 0.65)
+	alpha_beacon.material_override = core_material
+	add_child(alpha_beacon)
+	var archive_label := Label3D.new()
+	archive_label.text = "ALPHA CORE // RESTRICTED"
+	archive_label.position = Vector3(0, 3.0, -18.0)
+	archive_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	archive_label.font_size = 30
+	archive_label.modulate = Color(0.72, 0.42, 1.0)
+	add_child(archive_label)
 
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
@@ -448,6 +474,12 @@ func _apply_city_state_visuals() -> void:
 			active_material.emission_enabled = true
 			active_material.emission = Color(0.05, 0.8, 0.3)
 			power_beacon.material_override = active_material
+	if alpha_core_found and is_instance_valid(alpha_beacon):
+		var alpha_active := StandardMaterial3D.new()
+		alpha_active.albedo_color = Color(0.7, 0.2, 1.0)
+		alpha_active.emission_enabled = true
+		alpha_active.emission = Color(0.45, 0.05, 0.9)
+		alpha_beacon.material_override = alpha_active
 	if oracle_unlocked and is_instance_valid(oracle_beacon):
 		var revealed := StandardMaterial3D.new()
 		revealed.albedo_color = Color(0.1, 0.95, 1.0)
@@ -459,6 +491,7 @@ func _save_game() -> void:
 	var save := ConfigFile.new()
 	save.set_value("city", "power_restored", power_restored)
 	save.set_value("city", "oracle_unlocked", oracle_unlocked)
+	save.set_value("city", "alpha_core_found", alpha_core_found)
 	save.set_value("city", "budget", budget)
 	save.set_value("city", "public_trust", public_trust)
 	save.set_value("player", "position", player.global_position)
@@ -478,6 +511,7 @@ func _load_game(show_message: bool) -> void:
 		return
 	power_restored = bool(save.get_value("city", "power_restored", false))
 	oracle_unlocked = bool(save.get_value("city", "oracle_unlocked", false))
+	alpha_core_found = bool(save.get_value("city", "alpha_core_found", false))
 	budget = int(save.get_value("city", "budget", 12000000))
 	public_trust = int(save.get_value("city", "public_trust", 60))
 	if player != null:
@@ -496,15 +530,7 @@ func _interact() -> void:
 		budget -= 250000
 		_refresh_city_stats()
 		status_label.text = "برق وصل شد. حالا به پایانه ORACLE در میدان مرکزی برو."
-		if is_instance_valid(power_beacon):
-			var active_material := StandardMaterial3D.new()
-			active_material.albedo_color = Color(0.1, 1.0, 0.45)
-			active_material.emission_enabled = true
-			active_material.emission = Color(0.05, 0.8, 0.3)
-			power_beacon.material_override = active_material
-		for child in get_children():
-			if child is OmniLight3D:
-				child.light_energy = float(child.get_meta("power_on_energy", 0.0))
+		_apply_city_state_visuals()
 		return
 	if not oracle_unlocked:
 		if player.global_position.distance_to(Vector3(0, 0, -6.5)) > 4.5:
@@ -513,12 +539,18 @@ func _interact() -> void:
 		oracle_unlocked = true
 		public_trust += 5
 		_refresh_city_stats()
-		status_label.text = "پروندهٔ محرمانه باز شد: پروژه ALPHA قبل از خاموشی هشدار داده بود..."
-		if is_instance_valid(oracle_beacon):
-			var revealed := StandardMaterial3D.new()
-			revealed.albedo_color = Color(0.1, 0.95, 1.0)
-			revealed.emission_enabled = true
-			revealed.emission = Color(0.05, 0.65, 0.9)
-			oracle_beacon.material_override = revealed
+		status_label.text = "ORACLE هشدار پروژه ALPHA را نشان داد. آرشیو برج مرکزی را بررسی کن."
+		_apply_city_state_visuals()
 		return
-	status_label.text = "ORACLE: پیش‌بینی خاموشی ثبت شده؛ منشأ فرمان هنوز ناشناخته است."
+	if not alpha_core_found:
+		if player.global_position.distance_to(Vector3(0, 0, -19.0)) > 5.0:
+			status_label.text = "هدف: به آرشیو بنفش ALPHA در پای برج مرکزی برو."
+			return
+		alpha_core_found = true
+		budget -= 500000
+		public_trust += 10
+		_refresh_city_stats()
+		status_label.text = "هسته ALPHA پیدا شد: فرمان خاموشی از شبکه NEXUS آمده است."
+		_apply_city_state_visuals()
+		return
+	status_label.text = "پروندهٔ جدید باز شد: منشأ فرمان NEXUS هنوز ناشناخته است."
