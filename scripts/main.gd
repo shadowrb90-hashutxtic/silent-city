@@ -209,6 +209,7 @@ func _spawn_player() -> void:
 	pivot.position = Vector3(0, 1.0, 0)
 	player.add_child(pivot)
 	var camera := Camera3D.new()
+	camera.name = "Camera"
 	camera.position = Vector3(0, 2.7, 7.2)
 	camera.rotation_degrees = Vector3(-14, 180, 0)
 	camera.current = true
