@@ -222,16 +222,7 @@ func _spawn_player() -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = capsule
 	player.add_child(collision)
-	var body_mesh := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.42
-	mesh.height = 1.8
-	body_mesh.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.08, 0.48, 0.68)
-	mat.metallic = 0.12
-	body_mesh.material_override = mat
-	player.add_child(body_mesh)
+	_add_character_model()
 	var pivot := Node3D.new()
 	pivot.name = "CameraPivot"
 	pivot.position = Vector3(0, 1.0, 0)
@@ -244,6 +235,58 @@ func _spawn_player() -> void:
 	camera.fov = 72.0
 	pivot.add_child(camera)
 	add_child(player)
+
+
+func _add_character_model() -> void:
+	var jacket := StandardMaterial3D.new()
+	jacket.albedo_color = Color(0.035, 0.22, 0.32)
+	jacket.metallic = 0.18
+	jacket.roughness = 0.48
+	var dark_fabric := StandardMaterial3D.new()
+	dark_fabric.albedo_color = Color(0.035, 0.045, 0.06)
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.55, 0.34, 0.23)
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.29
+	torso_mesh.height = 1.05
+	torso.mesh = torso_mesh
+	torso.position = Vector3(0, 0.12, 0)
+	torso.material_override = jacket
+	player.add_child(torso)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.23
+	head_mesh.height = 0.46
+	head.mesh = head_mesh
+	head.position = Vector3(0, 0.91, 0)
+	head.material_override = skin
+	player.add_child(head)
+	for side in [-1.0, 1.0]:
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.13
+		arm_mesh.height = 0.78
+		arm.mesh = arm_mesh
+		arm.position = Vector3(side * 0.39, 0.16, 0)
+		arm.rotation.z = deg_to_rad(90.0)
+		arm.material_override = jacket
+		player.add_child(arm)
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.145
+		leg_mesh.height = 0.72
+		leg.mesh = leg_mesh
+		leg.position = Vector3(side * 0.17, -0.57, 0)
+		leg.material_override = dark_fabric
+		player.add_child(leg)
+	var backpack := MeshInstance3D.new()
+	var pack_mesh := BoxMesh.new()
+	pack_mesh.size = Vector3(0.48, 0.55, 0.2)
+	backpack.mesh = pack_mesh
+	backpack.position = Vector3(0, 0.22, 0.27)
+	backpack.material_override = dark_fabric
+	player.add_child(backpack)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
