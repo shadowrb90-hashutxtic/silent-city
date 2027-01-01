@@ -10,12 +10,17 @@ var oracle_unlocked := false
 var oracle_beacon: MeshInstance3D
 var budget := 12000000
 var public_trust := 60
+var vehicles: Array[Node3D] = []
+var simulation_clock := 0.0
+const SAVE_PATH := "user://silent_city_save.cfg"
 
 func _ready() -> void:
 	_setup_input()
 	_build_environment()
 	_spawn_player()
 	_build_hud()
+	_build_city_life()
+	_load_game(false)
 
 func _setup_input() -> void:
 	_add_key_action("move_forward", KEY_W)
@@ -23,6 +28,8 @@ func _setup_input() -> void:
 	_add_key_action("move_left", KEY_A)
 	_add_key_action("move_right", KEY_D)
 	_add_key_action("jump", KEY_SPACE)
+	_add_key_action("save_game", KEY_F5)
+	_add_key_action("load_game", KEY_F9)
 
 func _add_key_action(action_name: String, keycode: Key) -> void:
 	if not InputMap.has_action(action_name):
@@ -332,6 +339,129 @@ func _add_touch_button(parent: HBoxContainer, caption: String, action_name: Stri
 	button.button_down.connect(func(): Input.action_press(action_name))
 	button.button_up.connect(func(): Input.action_release(action_name))
 	parent.add_child(button)
+
+
+func _process(delta: float) -> void:
+	simulation_clock += delta
+	for index in range(vehicles.size()):
+		var vehicle := vehicles[index]
+		if not is_instance_valid(vehicle):
+			continue
+		vehicle.position.z += delta * (2.2 + float(index) * 0.35)
+		if vehicle.position.z > 23.0:
+			vehicle.position.z = -23.0
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("save_game"):
+		_save_game()
+	elif event.is_action_pressed("load_game"):
+		_load_game(true)
+
+func _build_city_life() -> void:
+	_add_car(Vector3(-3.2, 0.25, -18.0), Color(0.12, 0.34, 0.52))
+	_add_car(Vector3(3.2, 0.25, -7.0), Color(0.48, 0.16, 0.12))
+	_add_car(Vector3(-3.2, 0.25, 8.0), Color(0.22, 0.3, 0.22))
+	_add_citizen(Vector3(-5.7, 0.95, -1.0), Color(0.52, 0.32, 0.2))
+	_add_citizen(Vector3(5.7, 0.95, 11.0), Color(0.28, 0.42, 0.58))
+	_add_citizen(Vector3(-5.7, 0.95, 17.0), Color(0.48, 0.42, 0.24))
+
+func _add_car(position: Vector3, paint: Color) -> void:
+	var car := Node3D.new()
+	car.position = position
+	var body := MeshInstance3D.new()
+	var body_mesh := BoxMesh.new()
+	body_mesh.size = Vector3(1.65, 0.62, 3.0)
+	body.mesh = body_mesh
+	var body_material := StandardMaterial3D.new()
+	body_material.albedo_color = paint
+	body_material.metallic = 0.42
+	body_material.roughness = 0.34
+	body.material_override = body_material
+	car.add_child(body)
+	var cabin := MeshInstance3D.new()
+	var cabin_mesh := BoxMesh.new()
+	cabin_mesh.size = Vector3(1.35, 0.52, 1.45)
+	cabin.mesh = cabin_mesh
+	cabin.position = Vector3(0, 0.53, -0.12)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.025, 0.09, 0.13)
+	glass.metallic = 0.25
+	cabin.material_override = glass
+	car.add_child(cabin)
+	for side in [-1.0, 1.0]:
+		for axle in [-1.0, 1.0]:
+			var wheel := MeshInstance3D.new()
+			var wheel_mesh := CylinderMesh.new()
+			wheel_mesh.top_radius = 0.29
+			wheel_mesh.bottom_radius = 0.29
+			wheel_mesh.height = 0.18
+			wheel.mesh = wheel_mesh
+			wheel.rotation_degrees.z = 90.0
+			wheel.position = Vector3(side * 0.82, -0.13, axle * 0.95)
+			var rubber := StandardMaterial3D.new()
+			rubber.albedo_color = Color(0.012, 0.015, 0.02)
+			wheel.material_override = rubber
+			car.add_child(wheel)
+	add_child(car)
+	vehicles.append(car)
+
+func _add_citizen(position: Vector3, clothing_color: Color) -> void:
+	var citizen := Node3D.new()
+	citizen.position = position
+	var outfit := StandardMaterial3D.new()
+	outfit.albedo_color = clothing_color
+	var skin_material := StandardMaterial3D.new()
+	skin_material.albedo_color = Color(0.48, 0.29, 0.2)
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.24
+	torso_mesh.height = 0.9
+	torso.mesh = torso_mesh
+	torso.material_override = outfit
+	citizen.add_child(torso)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.18
+	head_mesh.height = 0.36
+	head.mesh = head_mesh
+	head.position.y = 0.58
+	head.material_override = skin_material
+	citizen.add_child(head)
+	add_child(citizen)
+
+func _save_game() -> void:
+	var save := ConfigFile.new()
+	save.set_value("city", "power_restored", power_restored)
+	save.set_value("city", "oracle_unlocked", oracle_unlocked)
+	save.set_value("city", "budget", budget)
+	save.set_value("city", "public_trust", public_trust)
+	save.set_value("player", "position", player.global_position)
+	var error := save.save(SAVE_PATH)
+	if error == OK:
+		status_label.text = "پیشرفت بازی ذخیره شد. (F5)"
+	else:
+		status_label.text = "ذخیره‌سازی انجام نشد؛ دوباره تلاش کن."
+
+func _load_game(show_message: bool) -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var save := ConfigFile.new()
+	if save.load(SAVE_PATH) != OK:
+		if show_message:
+			status_label.text = "فایل ذخیره قابل خواندن نیست."
+		return
+	power_restored = bool(save.get_value("city", "power_restored", false))
+	oracle_unlocked = bool(save.get_value("city", "oracle_unlocked", false))
+	budget = int(save.get_value("city", "budget", 12000000))
+	public_trust = int(save.get_value("city", "public_trust", 60))
+	if player != null:
+		player.global_position = save.get_value("player", "position", Vector3(0, 1.2, 17))
+	if power_restored:
+		for child in get_children():
+			if child is OmniLight3D:
+				child.light_energy = float(child.get_meta("power_on_energy", 0.0))
+	if show_message:
+		status_label.text = "ذخیرهٔ قبلی بارگذاری شد. (F9)"
 
 func _interact() -> void:
 	if not power_restored:
