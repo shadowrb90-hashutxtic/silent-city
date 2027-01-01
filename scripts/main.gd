@@ -4,6 +4,7 @@ const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 
 var player: CharacterBody3D
 var status_label: Label
+var power_beacon: MeshInstance3D
 var power_restored := false
 
 func _ready() -> void:
@@ -18,7 +19,6 @@ func _setup_input() -> void:
 	_add_key_action("move_left", KEY_A)
 	_add_key_action("move_right", KEY_D)
 	_add_key_action("jump", KEY_SPACE)
-	_add_key_action("interact", KEY_E)
 
 func _add_key_action(action_name: String, keycode: Key) -> void:
 	if not InputMap.has_action(action_name):
@@ -32,31 +32,49 @@ func _build_environment() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = Sky.new()
-	environment.sky.sky_material = ProceduralSkyMaterial.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.025, 0.055, 0.11)
+	sky_material.sky_horizon_color = Color(0.18, 0.23, 0.3)
+	sky_material.ground_bottom_color = Color(0.025, 0.03, 0.045)
+	sky_material.ground_horizon_color = Color(0.12, 0.14, 0.18)
+	environment.sky.sky_material = sky_material
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.42, 0.48, 0.62)
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_color = Color(0.38, 0.45, 0.58)
+	environment.ambient_light_energy = 0.48
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.12, 0.16, 0.22)
+	environment.fog_density = 0.012
 	world_env.environment = environment
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 0.8
+	sun.rotation_degrees = Vector3(-32.0, -28.0, 0.0)
+	sun.light_energy = 0.38
+	sun.shadow_enabled = true
 	add_child(sun)
 
-	_add_box("Street", Vector3(0, -0.25, 0), Vector3(42, 0.5, 42), Color(0.12, 0.14, 0.17))
-	_add_box("Central plaza", Vector3(0, 0.02, -5), Vector3(13, 0.08, 10), Color(0.24, 0.27, 0.3))
+	_add_box("Road", Vector3(0, -0.3, 0), Vector3(46, 0.5, 46), Color(0.055, 0.065, 0.08))
+	_add_box("Central plaza", Vector3(0, 0.0, -5), Vector3(13, 0.12, 10), Color(0.19, 0.22, 0.26))
+	_add_box("West sidewalk", Vector3(-7.2, 0.02, 0), Vector3(2.0, 0.18, 42), Color(0.28, 0.3, 0.32))
+	_add_box("East sidewalk", Vector3(7.2, 0.02, 0), Vector3(2.0, 0.18, 42), Color(0.28, 0.3, 0.32))
+	_add_road_markings()
+	_add_building(Vector3(-13, 0, -12), Vector3(9, 15, 9), Color(0.075, 0.13, 0.2), 3, 3)
+	_add_building(Vector3(13, 0, -13), Vector3(9, 19, 9), Color(0.1, 0.12, 0.18), 4, 3)
+	_add_building(Vector3(-13, 0, 12), Vector3(9, 11, 9), Color(0.11, 0.15, 0.18), 2, 3)
+	_add_building(Vector3(13, 0, 12), Vector3(9, 14, 9), Color(0.07, 0.17, 0.19), 3, 3)
+	_add_building(Vector3(0, 0, -23), Vector3(12, 25, 7), Color(0.07, 0.1, 0.16), 5, 3)
+	_add_street_lamp(Vector3(-5.7, 0, 5))
+	_add_street_lamp(Vector3(5.7, 0, 5))
+	_add_street_lamp(Vector3(-5.7, 0, -12))
+	_add_street_lamp(Vector3(5.7, 0, -12))
+	_add_tree(Vector3(-5.8, 0, -4))
+	_add_tree(Vector3(5.8, 0, -4))
+	_add_tree(Vector3(-5.8, 0, 14))
+	_add_tree(Vector3(5.8, 0, 14))
+	_add_power_station()
 
-	_add_building(Vector3(-10, 0, -10), Vector3(7, 12, 7), Color(0.12, 0.2, 0.28))
-	_add_building(Vector3(10, 0, -12), Vector3(8, 17, 7), Color(0.16, 0.18, 0.24))
-	_add_building(Vector3(-12, 0, 9), Vector3(8, 9, 8), Color(0.18, 0.2, 0.22))
-	_add_building(Vector3(12, 0, 10), Vector3(7, 13, 8), Color(0.12, 0.22, 0.25))
-	_add_building(Vector3(0, 0, -20), Vector3(11, 22, 6), Color(0.09, 0.15, 0.22))
-
-	_add_box("Power station", Vector3(0, 0.8, 8), Vector3(3.5, 1.6, 3.5), Color(0.72, 0.43, 0.12))
-	_add_box("Power beacon", Vector3(0, 2.0, 8), Vector3(0.35, 2.4, 0.35), Color(0.1, 0.8, 1.0))
-
-func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> void:
+func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.position = position
@@ -66,7 +84,7 @@ func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color)
 	mesh.mesh = box
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.82
+	material.roughness = 0.86
 	mesh.material_override = material
 	body.add_child(mesh)
 	var collision := CollisionShape3D.new()
@@ -75,15 +93,101 @@ func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color)
 	collision.shape = shape
 	body.add_child(collision)
 	add_child(body)
+	return body
 
-func _add_building(position: Vector3, size: Vector3, color: Color) -> void:
-	_add_box("Building", position + Vector3(0, size.y / 2.0, 0), size, color)
+func _add_building(position: Vector3, size: Vector3, color: Color, floors: int, columns: int) -> void:
+	var body := _add_box("Office Tower", position + Vector3(0, size.y / 2.0, 0), size, color)
+	var window_material := StandardMaterial3D.new()
+	window_material.albedo_color = Color(0.12, 0.32, 0.42)
+	window_material.emission_enabled = true
+	window_material.emission = Color(0.025, 0.09, 0.13)
+	window_material.roughness = 0.28
+	for floor_index in range(floors):
+		for column_index in range(columns):
+			var window := MeshInstance3D.new()
+			var pane := BoxMesh.new()
+			pane.size = Vector3(1.05, 0.85, 0.08)
+			window.mesh = pane
+			window.material_override = window_material
+			var x := -size.x * 0.34 + float(column_index) * (size.x * 0.34)
+			var y := -size.y * 0.38 + float(floor_index) * (size.y * 0.76 / max(1, floors - 1))
+			window.position = Vector3(x, y, size.z * 0.505)
+			body.add_child(window)
+
+func _add_road_markings() -> void:
+	for i in range(7):
+		_add_box("Lane marking", Vector3(0, -0.025, -17.0 + float(i) * 5.0), Vector3(0.16, 0.025, 2.1), Color(0.65, 0.68, 0.7))
+
+func _add_street_lamp(position: Vector3) -> void:
+	var pole := MeshInstance3D.new()
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.07
+	pole_mesh.bottom_radius = 0.1
+	pole_mesh.height = 4.2
+	pole.mesh = pole_mesh
+	pole.position = position + Vector3(0, 2.1, 0)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.12, 0.15, 0.19)
+	pole.material_override = metal
+	add_child(pole)
+	var lamp := OmniLight3D.new()
+	lamp.position = position + Vector3(0, 4.1, 0)
+	lamp.light_color = Color(0.35, 0.72, 1.0)
+	lamp.light_energy = 0.0
+	lamp.omni_range = 7.0
+	lamp.set_meta("power_on_energy", 1.1)
+	add_child(lamp)
+
+func _add_tree(position: Vector3) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.22
+	trunk_mesh.height = 1.8
+	trunk.mesh = trunk_mesh
+	trunk.position = position + Vector3(0, 0.9, 0)
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.19, 0.13, 0.09)
+	trunk.material_override = bark
+	add_child(trunk)
+	var crown := MeshInstance3D.new()
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.05
+	crown_mesh.height = 1.8
+	crown.mesh = crown_mesh
+	crown.position = position + Vector3(0, 2.2, 0)
+	var leaves := StandardMaterial3D.new()
+	leaves.albedo_color = Color(0.035, 0.16, 0.13)
+	crown.material_override = leaves
+	add_child(crown)
+
+func _add_power_station() -> void:
+	var station := _add_box("Power station", Vector3(0, 0.8, 8), Vector3(3.5, 1.6, 3.5), Color(0.32, 0.2, 0.12))
+	var beacon_mesh := BoxMesh.new()
+	beacon_mesh.size = Vector3(0.38, 2.5, 0.38)
+	power_beacon = MeshInstance3D.new()
+	power_beacon.name = "Power beacon"
+	power_beacon.mesh = beacon_mesh
+	power_beacon.position = Vector3(0, 2.05, 8)
+	var beacon_material := StandardMaterial3D.new()
+	beacon_material.albedo_color = Color(1.0, 0.38, 0.06)
+	beacon_material.emission_enabled = true
+	beacon_material.emission = Color(0.8, 0.12, 0.015)
+	power_beacon.material_override = beacon_material
+	add_child(power_beacon)
+	var sign_label := Label3D.new()
+	sign_label.text = "POWER / B-7"
+	sign_label.position = Vector3(0, 3.7, 8)
+	sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign_label.font_size = 42
+	sign_label.modulate = Color(1.0, 0.62, 0.25)
+	add_child(sign_label)
 
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Kaveh"
 	player.set_script(PLAYER_SCRIPT)
-	player.position = Vector3(0, 1.2, 14)
+	player.position = Vector3(0, 1.2, 17)
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.42
 	capsule.height = 1.8
@@ -96,18 +200,19 @@ func _spawn_player() -> void:
 	mesh.height = 1.8
 	body_mesh.mesh = mesh
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.12, 0.55, 0.72)
+	mat.albedo_color = Color(0.08, 0.48, 0.68)
+	mat.metallic = 0.12
 	body_mesh.material_override = mat
 	player.add_child(body_mesh)
-
 	var pivot := Node3D.new()
 	pivot.name = "CameraPivot"
-	pivot.position = Vector3(0, 1.1, 0)
+	pivot.position = Vector3(0, 1.0, 0)
 	player.add_child(pivot)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 3.2, 7.5)
-	camera.rotation_degrees = Vector3(-18, 180, 0)
+	camera.position = Vector3(0, 2.7, 7.2)
+	camera.rotation_degrees = Vector3(-14, 180, 0)
 	camera.current = true
+	camera.fov = 72.0
 	pivot.add_child(camera)
 	add_child(player)
 
@@ -116,27 +221,25 @@ func _build_hud() -> void:
 	add_child(layer)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(340, 96)
+	panel.custom_minimum_size = Vector2(350, 100)
 	layer.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)
 	var title := Label.new()
-	title.text = "شهر خاموش | منطقه مرکزی"
+	title.text = "شهر خاموش  |  منطقه مرکزی"
 	title.add_theme_font_size_override("font_size", 21)
 	column.add_child(title)
 	status_label = Label.new()
-	status_label.text = "مأموریت: به ایستگاه برق نارنجی‌رنگ برو."
+	status_label.text = "مأموریت ۰۱: ایستگاه برق B-7 را دوباره فعال کن."
 	column.add_child(status_label)
-
 	var controls := HBoxContainer.new()
-	controls.anchor_left = 0.0
 	controls.anchor_top = 1.0
 	controls.anchor_right = 1.0
 	controls.anchor_bottom = 1.0
-	controls.offset_left = 18
-	controls.offset_top = -92
-	controls.offset_right = -18
-	controls.offset_bottom = -18
+	controls.offset_left = 12
+	controls.offset_top = -82
+	controls.offset_right = -12
+	controls.offset_bottom = -12
 	controls.alignment = BoxContainer.ALIGNMENT_CENTER
 	layer.add_child(controls)
 	_add_touch_button(controls, "◀", "move_left")
@@ -146,14 +249,14 @@ func _build_hud() -> void:
 	_add_touch_button(controls, "پرش", "jump")
 	var interact := Button.new()
 	interact.text = "وصل برق"
-	interact.custom_minimum_size = Vector2(110, 58)
+	interact.custom_minimum_size = Vector2(105, 58)
 	interact.pressed.connect(_restore_power)
 	controls.add_child(interact)
 
 func _add_touch_button(parent: HBoxContainer, caption: String, action_name: String) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(58, 58)
+	button.custom_minimum_size = Vector2(55, 58)
 	button.button_down.connect(func(): Input.action_press(action_name))
 	button.button_up.connect(func(): Input.action_release(action_name))
 	parent.add_child(button)
@@ -162,14 +265,16 @@ func _restore_power() -> void:
 	if power_restored:
 		return
 	if player.global_position.distance_to(Vector3(0, 0, 8)) > 5.0:
-		status_label.text = "هنوز دوری! به ایستگاه نارنجی‌رنگ نزدیک شو."
+		status_label.text = "به ایستگاه B-7 نزدیک شو."
 		return
 	power_restored = true
-	status_label.text = "برق منطقه وصل شد! مأموریت اول کامل شد."
-	var beacon := get_node_or_null("Power station/Power beacon")
-	if beacon is MeshInstance3D:
+	status_label.text = "برق منطقه وصل شد! سامانه ORACLE دوباره آنلاین شد."
+	if is_instance_valid(power_beacon):
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color(0.1, 1.0, 0.45)
 		material.emission_enabled = true
 		material.emission = Color(0.05, 0.8, 0.3)
-		beacon.material_override = material
+		power_beacon.material_override = material
+	for child in get_children():
+		if child is OmniLight3D:
+			child.light_energy = float(child.get_meta("power_on_energy", 0.0))
