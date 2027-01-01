@@ -5,12 +5,12 @@ A third-person 3D urban mystery prototype built with Godot 4.
 ## Visual upgrade
 - Expanded night skyline and layered high-rise silhouettes.
 - Emissive architectural accents, neon district signs and a holographic plaza centerpiece.
-- Cinematic glow, contrast and saturation tuning designed for the Compatibility renderer.
+- Low-key cinematic lighting, deeper shadows, restrained glow and desaturated color grading designed for the Compatibility renderer.
 - Web export preset and an automated GitHub Actions build for a browser-playable review build.
 
 ## Prototype systems
 - Procedural central district: roads, sidewalks, lane markings, office towers and emissive windows.
-- Atmospheric night sky, fog, directional lighting and street lamps.
+- Dark, eerie night atmosphere with restrained ambient light, dense blue-black fog, selective emergency illumination and street lamps.
 - B-7 power station and an ORACLE terminal in the central plaza.
 - Kaveh player character assembled from 3D mesh parts.
 - Third-person follow camera with touch-drag look support.
@@ -23,7 +23,7 @@ A third-person 3D urban mystery prototype built with Godot 4.
 - Local save/load support.
 
 ## Controls
-- Desktop: W/A/S/D to move; Space to jump; hold the right mouse button and move the mouse to look around.
+- Desktop: W/A/S/D to move; Space to jump; E to interact; hold the right mouse button and move the mouse to look around.
 - Save: F5. Load: F9.
 - Touch: use the on-screen direction and jump buttons; drag on the right side of the screen to rotate the camera; use «تعامل» near the active mission location.
 
