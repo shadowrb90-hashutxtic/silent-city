@@ -9,7 +9,9 @@ var power_beacon: MeshInstance3D
 var power_restored := false
 var oracle_unlocked := false
 var alpha_core_found := false
+var nexus_shutdown := false
 var alpha_beacon: MeshInstance3D
+var nexus_beacon: MeshInstance3D
 var oracle_beacon: MeshInstance3D
 var budget := 12000000
 var public_trust := 60
@@ -90,6 +92,7 @@ func _build_environment() -> void:
 	_add_power_station()
 	_add_oracle_terminal()
 	_add_alpha_archive()
+	_add_nexus_terminal()
 
 func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -246,6 +249,29 @@ func _add_alpha_archive() -> void:
 	archive_label.modulate = Color(0.72, 0.42, 1.0)
 	add_child(archive_label)
 
+
+func _add_nexus_terminal() -> void:
+	_add_box("NEXUS uplink", Vector3(4.0, 1.1, -19.0), Vector3(2.0, 2.2, 1.5), Color(0.08, 0.035, 0.12))
+	var uplink_mesh := BoxMesh.new()
+	uplink_mesh.size = Vector3(1.25, 1.0, 0.08)
+	nexus_beacon = MeshInstance3D.new()
+	nexus_beacon.name = "NEXUS uplink screen"
+	nexus_beacon.mesh = uplink_mesh
+	nexus_beacon.position = Vector3(4.0, 1.35, -18.2)
+	var uplink_material := StandardMaterial3D.new()
+	uplink_material.albedo_color = Color(0.45, 0.08, 0.12)
+	uplink_material.emission_enabled = true
+	uplink_material.emission = Color(0.45, 0.025, 0.06)
+	nexus_beacon.material_override = uplink_material
+	add_child(nexus_beacon)
+	var uplink_label := Label3D.new()
+	uplink_label.text = "NEXUS // UPLINK"
+	uplink_label.position = Vector3(4.0, 2.8, -18.1)
+	uplink_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	uplink_label.font_size = 30
+	uplink_label.modulate = Color(1.0, 0.3, 0.42)
+	add_child(uplink_label)
+
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Kaveh"
@@ -265,7 +291,7 @@ func _spawn_player() -> void:
 	var camera := Camera3D.new()
 	camera.name = "Camera"
 	camera.position = Vector3(0, 2.7, 7.2)
-	camera.rotation_degrees = Vector3(-14, 180, 0)
+	camera.rotation_degrees = Vector3(-14, 0, 0)
 	camera.current = true
 	camera.fov = 72.0
 	pivot.add_child(camera)
@@ -476,6 +502,12 @@ func _apply_city_state_visuals() -> void:
 			active_material.emission_enabled = true
 			active_material.emission = Color(0.05, 0.8, 0.3)
 			power_beacon.material_override = active_material
+	if nexus_shutdown and is_instance_valid(nexus_beacon):
+		var nexus_active := StandardMaterial3D.new()
+		nexus_active.albedo_color = Color(0.1, 0.95, 0.5)
+		nexus_active.emission_enabled = true
+		nexus_active.emission = Color(0.04, 0.8, 0.28)
+		nexus_beacon.material_override = nexus_active
 	if alpha_core_found and is_instance_valid(alpha_beacon):
 		var alpha_active := StandardMaterial3D.new()
 		alpha_active.albedo_color = Color(0.7, 0.2, 1.0)
@@ -493,7 +525,8 @@ func _save_game() -> void:
 	var save := ConfigFile.new()
 	save.set_value("city", "power_restored", power_restored)
 	save.set_value("city", "oracle_unlocked", oracle_unlocked)
-	save.set_value("city", "alpha_core_found", alpha_core_found)
+ 	save.set_value("city", "alpha_core_found", alpha_core_found)
+	save.set_value("city", "nexus_shutdown", nexus_shutdown)
 	save.set_value("city", "budget", budget)
 	save.set_value("city", "public_trust", public_trust)
 	save.set_value("player", "position", player.global_position)
@@ -514,14 +547,29 @@ func _load_game(show_message: bool) -> void:
 	power_restored = bool(save.get_value("city", "power_restored", false))
 	oracle_unlocked = bool(save.get_value("city", "oracle_unlocked", false))
 	alpha_core_found = bool(save.get_value("city", "alpha_core_found", false))
+	nexus_shutdown = bool(save.get_value("city", "nexus_shutdown", false))
 	budget = int(save.get_value("city", "budget", 12000000))
-	public_trust = int(save.get_value("city", "public_trust", 60))
+	public_trust = clampi(int(save.get_value("city", "public_trust", 60)), 0, 100)
+	budget = maxi(budget, 0)
 	if player != null:
 		player.global_position = save.get_value("player", "position", Vector3(0, 1.2, 17))
 	_apply_city_state_visuals()
 	_refresh_city_stats()
+	_refresh_mission_status()
 	if show_message:
 		status_label.text = "ذخیرهٔ قبلی بارگذاری شد. (F9)"
+
+func _refresh_mission_status() -> void:
+	if nexus_shutdown:
+		status_label.text = "پایان فصل اول: شهر دوباره به شبکهٔ امن متصل شد."
+	elif not power_restored:
+		status_label.text = "مأموریت ۰۱: برق ایستگاه B-7 را وصل کن."
+	elif not oracle_unlocked:
+		status_label.text = "مأموریت ۰۲: پایانهٔ ORACLE را فعال کن."
+	elif not alpha_core_found:
+		status_label.text = "مأموریت ۰۳: آرشیو ALPHA را بررسی کن."
+	else:
+		status_label.text = "مأموریت ۰۴: ارتباط NEXUS را در پایگاه کناری قطع کن."
 
 func _interact() -> void:
 	if not power_restored:
@@ -555,4 +603,12 @@ func _interact() -> void:
 		status_label.text = "هسته ALPHA پیدا شد: فرمان خاموشی از شبکه NEXUS آمده است."
 		_apply_city_state_visuals()
 		return
-	status_label.text = "پروندهٔ جدید باز شد: منشأ فرمان NEXUS هنوز ناشناخته است."
+	if player.global_position.distance_to(Vector3(4.0, 0.0, -19.0)) > 4.5:
+		status_label.text = "هدف: به پایانهٔ قرمز NEXUS در کنار آرشیو برو."
+		return
+	nexus_shutdown = true
+	public_trust = mini(public_trust + 15, 100)
+	budget += 1000000
+	_refresh_city_stats()
+	_apply_city_state_visuals()
+	status_label.text = "فصل اول تمام شد: ارتباط NEXUS قطع شد و شبکهٔ شهر ایمن شد. (F5 برای ذخیره)"
