@@ -1,4 +1,4 @@
-name: Build playable Web version
+name: Build and deploy Silent City Web version
 
 on:
   push:
@@ -7,6 +7,12 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   export-web:
@@ -32,14 +38,42 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --editor --quit
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --editor --quit 2>&1 | tee godot-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR: Failed to load script' godot-import.log; then
+            echo "Godot reported a script error during import."
+            exit 1
+          fi
           mkdir -p build
-          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --export-release "Web" build/index.html
+          ./Godot_v4.4.1-stable_linux.x86_64 --headless --path . --export-release "Web" build/index.html 2>&1 | tee godot-export.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR: Failed to load script' godot-export.log; then
+            echo "Godot reported a script error during export."
+            exit 1
+          fi
+          test -s build/index.html
+          test -s build/index.js
+          test -s build/index.wasm
+          test -s build/index.pck
 
-      - name: Upload playable build
+      - name: Upload downloadable ZIP
         uses: actions/upload-artifact@v4
         with:
           name: silent-city-web
           path: build/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: export-web
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
