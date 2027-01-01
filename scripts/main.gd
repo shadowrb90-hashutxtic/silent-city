@@ -6,6 +6,10 @@ var player: CharacterBody3D
 var status_label: Label
 var power_beacon: MeshInstance3D
 var power_restored := false
+var oracle_unlocked := false
+var oracle_beacon: MeshInstance3D
+var budget := 12000000
+var public_trust := 60
 
 func _ready() -> void:
 	_setup_input()
@@ -73,6 +77,7 @@ func _build_environment() -> void:
 	_add_tree(Vector3(-5.8, 0, 14))
 	_add_tree(Vector3(5.8, 0, 14))
 	_add_power_station()
+	_add_oracle_terminal()
 
 func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -183,6 +188,29 @@ func _add_power_station() -> void:
 	sign_label.modulate = Color(1.0, 0.62, 0.25)
 	add_child(sign_label)
 
+
+func _add_oracle_terminal() -> void:
+	var terminal := _add_box("ORACLE terminal", Vector3(0, 1.0, -6.5), Vector3(1.8, 2.0, 1.1), Color(0.045, 0.09, 0.15))
+	var screen := BoxMesh.new()
+	screen.size = Vector3(1.35, 0.85, 0.06)
+	oracle_beacon = MeshInstance3D.new()
+	oracle_beacon.name = "ORACLE screen"
+	oracle_beacon.mesh = screen
+	oracle_beacon.position = Vector3(0, 1.15, -5.91)
+	var screen_material := StandardMaterial3D.new()
+	screen_material.albedo_color = Color(0.02, 0.48, 0.7)
+	screen_material.emission_enabled = true
+	screen_material.emission = Color(0.01, 0.22, 0.42)
+	oracle_beacon.material_override = screen_material
+	add_child(oracle_beacon)
+	var terminal_label := Label3D.new()
+	terminal_label.text = "ORACLE // ACCESS"
+	terminal_label.position = Vector3(0, 2.55, -5.8)
+	terminal_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	terminal_label.font_size = 34
+	terminal_label.modulate = Color(0.25, 0.8, 1.0)
+	add_child(terminal_label)
+
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Kaveh"
@@ -231,7 +259,7 @@ func _build_hud() -> void:
 	title.add_theme_font_size_override("font_size", 21)
 	column.add_child(title)
 	status_label = Label.new()
-	status_label.text = "مأموریت ۰۱: ایستگاه برق B-7 را دوباره فعال کن."
+	status_label.text = "مأموریت ۰۱: برق ایستگاه B-7 را وصل کن."
 	column.add_child(status_label)
 	var controls := HBoxContainer.new()
 	controls.anchor_top = 1.0
@@ -249,9 +277,9 @@ func _build_hud() -> void:
 	_add_touch_button(controls, "▶", "move_right")
 	_add_touch_button(controls, "پرش", "jump")
 	var interact := Button.new()
-	interact.text = "وصل برق"
+	interact.text = "تعامل"
 	interact.custom_minimum_size = Vector2(105, 58)
-	interact.pressed.connect(_restore_power)
+	interact.pressed.connect(_interact)
 	controls.add_child(interact)
 
 func _add_touch_button(parent: HBoxContainer, caption: String, action_name: String) -> void:
@@ -262,20 +290,36 @@ func _add_touch_button(parent: HBoxContainer, caption: String, action_name: Stri
 	button.button_up.connect(func(): Input.action_release(action_name))
 	parent.add_child(button)
 
-func _restore_power() -> void:
-	if power_restored:
+func _interact() -> void:
+	if not power_restored:
+		if player.global_position.distance_to(Vector3(0, 0, 8)) > 5.0:
+			status_label.text = "هدف: به ایستگاه برق B-7 نزدیک شو."
+			return
+		power_restored = true
+		budget -= 250000
+		status_label.text = "برق وصل شد. حالا به پایانه ORACLE در میدان مرکزی برو."
+		if is_instance_valid(power_beacon):
+			var active_material := StandardMaterial3D.new()
+			active_material.albedo_color = Color(0.1, 1.0, 0.45)
+			active_material.emission_enabled = true
+			active_material.emission = Color(0.05, 0.8, 0.3)
+			power_beacon.material_override = active_material
+		for child in get_children():
+			if child is OmniLight3D:
+				child.light_energy = float(child.get_meta("power_on_energy", 0.0))
 		return
-	if player.global_position.distance_to(Vector3(0, 0, 8)) > 5.0:
-		status_label.text = "به ایستگاه B-7 نزدیک شو."
+	if not oracle_unlocked:
+		if player.global_position.distance_to(Vector3(0, 0, -6.5)) > 4.5:
+			status_label.text = "هدف: به پایانهٔ آبی ORACLE در میدان نزدیک شو."
+			return
+		oracle_unlocked = true
+		public_trust += 5
+		status_label.text = "پروندهٔ محرمانه باز شد: پروژه ALPHA قبل از خاموشی هشدار داده بود..."
+		if is_instance_valid(oracle_beacon):
+			var revealed := StandardMaterial3D.new()
+			revealed.albedo_color = Color(0.1, 0.95, 1.0)
+			revealed.emission_enabled = true
+			revealed.emission = Color(0.05, 0.65, 0.9)
+			oracle_beacon.material_override = revealed
 		return
-	power_restored = true
-	status_label.text = "برق منطقه وصل شد! سامانه ORACLE دوباره آنلاین شد."
-	if is_instance_valid(power_beacon):
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.1, 1.0, 0.45)
-		material.emission_enabled = true
-		material.emission = Color(0.05, 0.8, 0.3)
-		power_beacon.material_override = material
-	for child in get_children():
-		if child is OmniLight3D:
-			child.light_energy = float(child.get_meta("power_on_energy", 0.0))
+	status_label.text = "ORACLE: پیش‌بینی خاموشی ثبت شده؛ منشأ فرمان هنوز ناشناخته است."
