@@ -525,7 +525,7 @@ func _save_game() -> void:
 	var save := ConfigFile.new()
 	save.set_value("city", "power_restored", power_restored)
 	save.set_value("city", "oracle_unlocked", oracle_unlocked)
- 	save.set_value("city", "alpha_core_found", alpha_core_found)
+	save.set_value("city", "alpha_core_found", alpha_core_found)
 	save.set_value("city", "nexus_shutdown", nexus_shutdown)
 	save.set_value("city", "budget", budget)
 	save.set_value("city", "public_trust", public_trust)
@@ -551,8 +551,12 @@ func _load_game(show_message: bool) -> void:
 	budget = int(save.get_value("city", "budget", 12000000))
 	public_trust = clampi(int(save.get_value("city", "public_trust", 60)), 0, 100)
 	budget = maxi(budget, 0)
-	if player != null:
-		player.global_position = save.get_value("player", "position", Vector3(0, 1.2, 17))
+	if is_instance_valid(player):
+		var saved_position: Variant = save.get_value("player", "position", Vector3(0, 1.2, 17))
+		if saved_position is Vector3 and absf(saved_position.x) <= 100.0 and absf(saved_position.z) <= 100.0 and saved_position.y >= -5.0 and saved_position.y <= 50.0:
+			player.global_position = saved_position
+		else:
+			player.global_position = Vector3(0, 1.2, 17)
 	_apply_city_state_visuals()
 	_refresh_city_stats()
 	_refresh_mission_status()
