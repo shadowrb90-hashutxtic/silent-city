@@ -102,6 +102,7 @@ func _build_environment() -> void:
 	_add_oracle_terminal()
 	_add_alpha_archive()
 	_add_nexus_terminal()
+	_add_district_detail()
 
 func _add_box(node_name: String, position: Vector3, size: Vector3, color: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -703,3 +704,76 @@ func _interact() -> void:
 	_refresh_city_stats()
 	_apply_city_state_visuals()
 	status_label.text = "فصل اول تمام شد: ارتباط NEXUS قطع شد و شبکهٔ شهر ایمن شد. (F5 برای ذخیره)"
+
+func _add_district_detail() -> void:
+	# Architectural depth: podiums, roof machinery, facade ribs and street furniture.
+	var concrete := _make_surface_material(Color(0.075, 0.09, 0.115), 0.92)
+	var steel := _make_surface_material(Color(0.035, 0.045, 0.06), 0.62, 0.55)
+	var glass := _make_surface_material(Color(0.025, 0.055, 0.075), 0.18, 0.72)
+	var warm_window := _make_emission_material(Color(0.28, 0.19, 0.095), Color(0.12, 0.055, 0.012))
+	var dim_window := _make_emission_material(Color(0.035, 0.075, 0.095), Color(0.008, 0.025, 0.04))
+	# Building podiums and facade fins break up the primitive tower silhouettes.
+	for x in [-13.0, 13.0, -23.0, 23.0]:
+		for z in [-12.0, 12.0, -4.0, 17.0]:
+			var fin := MeshInstance3D.new()
+			var fin_mesh := BoxMesh.new()
+			fin_mesh.size = Vector3(0.22, 9.0, 0.28)
+			fin.mesh = fin_mesh
+			fin.position = Vector3(x - 3.9, 5.0, z + 4.58)
+			fin.material_override = steel
+			add_child(fin)
+	# Rooftop HVAC units and service structures.
+	for roof in [Vector3(-13.0, 15.0, -12.0), Vector3(13.0, 19.0, -13.0), Vector3(-13.0, 11.0, 12.0), Vector3(13.0, 14.0, 12.0), Vector3(0.0, 25.0, -23.0)]:
+		_add_box("Rooftop machinery", roof + Vector3(0.0, 0.65, 0.0), Vector3(2.2, 1.3, 1.8), concrete)
+		_add_box("Vent housing", roof + Vector3(0.0, 1.42, 0.0), Vector3(1.25, 0.22, 1.15), steel)
+	# Raised curbs and drains give the streets a more finished scale.
+	for side in [-1.0, 1.0]:
+		_add_box("Raised curb", Vector3(side * 6.05, 0.12, 0.0), Vector3(0.22, 0.24, 43.0), concrete)
+		for i in range(8):
+			_add_box("Drain grate", Vector3(side * 5.88, 0.245, -18.0 + float(i) * 5.0), Vector3(0.34, 0.025, 0.72), steel)
+	# Subtle warm pools of light, not saturated neon.
+	for lamp_pos in [Vector3(-5.7, 0.0, 5.0), Vector3(5.7, 0.0, 5.0), Vector3(-5.7, 0.0, -12.0), Vector3(5.7, 0.0, -12.0)]:
+		var glow := OmniLight3D.new()
+		glow.position = lamp_pos + Vector3(0.0, 3.7, 0.0)
+		glow.light_color = Color(0.72, 0.62, 0.43)
+		glow.light_energy = 0.42
+		glow.omni_range = 8.5
+		glow.shadow_enabled = false
+		add_child(glow)
+	# Utility cabinets, bollards and traffic-control details.
+	for p in [Vector3(-5.1, 0.0, -2.0), Vector3(5.1, 0.0, -2.0), Vector3(-5.1, 0.0, 13.0), Vector3(5.1, 0.0, 13.0)]:
+		_add_box("Street utility cabinet", p + Vector3(0.0, 0.72, 0.0), Vector3(0.72, 1.44, 0.62), steel)
+		_add_box("Cabinet label", p + Vector3(0.0, 0.95, 0.326), Vector3(0.38, 0.18, 0.018), dim_window)
+	for i in range(6):
+		var bx := -4.6 + float(i) * 1.84
+		var bollard := MeshInstance3D.new()
+		var bollard_mesh := CylinderMesh.new()
+		bollard_mesh.top_radius = 0.09
+		bollard_mesh.bottom_radius = 0.13
+		bollard_mesh.height = 0.82
+		bollard.mesh = bollard_mesh
+		bollard.position = Vector3(bx, 0.41, 2.2)
+		bollard.material_override = steel
+		add_child(bollard)
+	# A restrained pattern of occupied windows adds life to the skyline.
+	for building in get_children():
+		if building is StaticBody3D and building.name == "Office Tower":
+			var tower := building as StaticBody3D
+			for floor_index in range(5):
+				for column_index in range(3):
+					if (floor_index * 3 + column_index) % 3 == 0:
+						var pane := MeshInstance3D.new()
+						var pane_mesh := BoxMesh.new()
+						pane_mesh.size = Vector3(0.34, 0.48, 0.035)
+						pane.mesh = pane_mesh
+						pane.position = Vector3(-3.0 + float(column_index) * 2.8, 2.0 + float(floor_index) * 2.15, 4.62)
+						pane.material_override = warm_window if (floor_index + column_index) % 2 == 0 else dim_window
+						tower.add_child(pane)
+
+func _make_surface_material(color: Color, roughness_value: float, metallic_value: float = 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness_value
+	material.metallic = metallic_value
+	return material
+
