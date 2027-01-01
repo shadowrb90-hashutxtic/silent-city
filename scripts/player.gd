@@ -4,11 +4,15 @@ extends CharacterBody3D
 @export var acceleration: float = 18.0
 @export var gravity: float = 18.0
 @export var jump_velocity: float = 5.5
+@export var look_sensitivity: float = 0.004
 
 var camera_pivot: Node3D
+var follow_camera: Camera3D
 
 func _ready() -> void:
 	camera_pivot = get_node_or_null("CameraPivot")
+	if camera_pivot != null:
+		follow_camera = camera_pivot.get_node_or_null("Camera") as Camera3D
 
 func _physics_process(delta: float) -> void:
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -30,3 +34,21 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, target_angle, 10.0 * delta)
 
 	move_and_slide()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		var screen_width := get_viewport().get_visible_rect().size.x
+		if event.position.x > screen_width * 0.42:
+			_rotate_camera(event.relative)
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		_rotate_camera(event.relative)
+
+func _rotate_camera(relative_motion: Vector2) -> void:
+	if camera_pivot == null or follow_camera == null:
+		return
+	camera_pivot.rotate_y(-relative_motion.x * look_sensitivity)
+	follow_camera.rotation.x = clampf(
+		follow_camera.rotation.x - relative_motion.y * look_sensitivity,
+		deg_to_rad(-35.0),
+		deg_to_rad(12.0)
+	)
